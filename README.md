@@ -101,7 +101,7 @@ Netflix Analytics Project/
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/your-username/Netflix-Analytics-Dashboard.git
+git clone https://github.com/HansikaBathula17/Netflix-Analytics-Dashboard.git
 ```
 
 ### 2. Install Dependencies
