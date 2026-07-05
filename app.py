@@ -23,7 +23,8 @@ def load_data():
 with st.spinner("Loading Netflix Dashboard..."):
       df = load_data()
 banner = Image.open("assets/netflix_banner.jpg")
-
+# Resize (adjust these values as needed)
+banner = banner.resize((1400, 500))
 st.image(
     banner,
     use_container_width=True
