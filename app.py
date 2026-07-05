@@ -1,4 +1,5 @@
-import matplotlib.pyplot as plt
+import plotly.express as px
+from PIL import Image
 import streamlit as st
 import pandas as pd
 
@@ -19,22 +20,51 @@ st.set_page_config(
 @st.cache_data
 def load_data():
     return pd.read_csv("data/netflix_titles_cleaned.csv")
+with st.spinner("Loading Netflix Dashboard..."):
+      df = load_data()
+banner = Image.open("assets/netflix_banner.jpg")
 
-df = load_data()
+st.image(
+    banner,
+    use_container_width=True
+)
 
 # ==========================
 # DASHBOARD TITLE
 # ==========================
 
 st.title("🎬 Netflix Analytics Dashboard")
-st.write("An interactive dashboard built using Python and Streamlit.")
-st.caption("Netflix dataset containing Movies and TV Shows.")
 
+st.caption(
+    "Interactive Dashboard built using Python, Pandas, Plotly and Streamlit"
+)
+st.caption("Netflix dataset containing Movies and TV Shows.")
+st.markdown("## 📊 Dashboard Overview")
+
+st.write(
+    "Analyze Netflix Movies and TV Shows using interactive charts, filters, "
+    "and geographical visualizations."
+)
+
+st.divider()
 # ==========================
 # SIDEBAR FILTERS
 # ==========================
+st.sidebar.image(
+    "assets/netflix_logo.png",
+    width=150
+)
 
-st.sidebar.header("Filters")
+st.sidebar.title("🎛 Dashboard Controls")
+
+st.sidebar.markdown(
+    """
+Use the filters below to explore the Netflix dataset.
+
+Select a country, content type, or search for a title.
+"""
+)
+
 st.sidebar.markdown("---")
 
 countries = sorted(df["country"].dropna().unique())
@@ -50,6 +80,8 @@ selected_type = st.sidebar.selectbox(
 )
 
 search_title = st.sidebar.text_input("🔍 Search Title")
+
+
 
 # ==========================
 # APPLY FILTERS
@@ -89,49 +121,80 @@ total_movies = len(filtered_df[filtered_df["type"] == "Movie"])
 total_tvshows = len(filtered_df[filtered_df["type"] == "TV Show"])
 total_countries = filtered_df["country"].nunique()
 
+st.sidebar.markdown("---")
+
+st.sidebar.subheader("📈 Quick Stats")
+
+st.sidebar.metric("Titles", total_titles)
+st.sidebar.metric("Movies", total_movies)
+st.sidebar.metric("TV Shows", total_tvshows)
+
 # ==========================
 # KPI CARDS
 # ==========================
 
-kpi1, kpi2, kpi3, kpi4 = st.columns(4)
+col1, col2, col3, col4 = st.columns(4)
 
-with kpi1:
-    st.metric("Total Titles", total_titles)
+col1.metric("🎬 Total Titles", total_titles)
+col2.metric("🎥 Movies", total_movies)
+col3.metric("📺 TV Shows", total_tvshows)
+col4.metric("🌍 Countries", total_countries)
+st.divider()
+st.success(
+    f"""
+### 📊 Dashboard Summary
 
-with kpi2:
-    st.metric("Movies", total_movies)
+Displaying **{total_titles} Netflix titles**
 
-with kpi3:
-    st.metric("TV Shows", total_tvshows)
+🌍 Countries: **{total_countries}**
 
-with kpi4:
-    st.metric("Countries", total_countries)
+🎥 Movies: **{total_movies}**
 
-# =====================================================
-# CHART ROW 1
-# =====================================================
+📺 TV Shows: **{total_tvshows}**
+"""
+)
 
-col1, col2 = st.columns(2)
 
+# ==========================
+# ROW 1
+# ==========================
+
+col1, col2 = st.columns([1,2])
+
+# -------- Movies vs TV Shows --------
 with col1:
 
-    st.subheader("🎬 Movies vs TV Shows")
+    st.subheader("🍩 Movies vs TV Shows")
 
-    type_counts = filtered_df["type"].value_counts()
+    type_counts = (
+        filtered_df["type"]
+        .value_counts()
+        .reset_index()
+    )
 
-    fig, ax = plt.subplots(figsize=(6,4))
+    type_counts.columns = ["Type", "Count"]
 
-    type_counts.plot(kind="bar", ax=ax)
+    fig = px.pie(
+        type_counts,
+        names="Type",
+        values="Count",
+        hole=0.6,
+        color="Type"
+    )
+    fig.update_traces(
+    textinfo="percent+label",
+    pull=[0.05, 0]
+)
 
-    ax.set_xlabel("Type")
-    ax.set_ylabel("Number of Titles")
-    ax.set_title("Movies vs TV Shows")
+    fig.update_layout(
+        template="plotly_dark",
+        height=420,
+        paper_bgcolor="#111111",
+        plot_bgcolor="#111111",
+        margin=dict(l=20, r=20, t=40, b=20)
+    )
 
-    for container in ax.containers:
-        ax.bar_label(container)
-
-    st.pyplot(fig)
-
+    st.plotly_chart(fig, use_container_width=True)
 
 with col2:
 
@@ -141,31 +204,74 @@ with col2:
         filtered_df["country"]
         .value_counts()
         .head(10)
+        .reset_index()
     )
 
-    fig, ax = plt.subplots(figsize=(6,4))
+    country_counts.columns = ["Country", "Titles"]
 
-    country_counts.plot(kind="bar", ax=ax)
+    fig = px.bar(
+        country_counts,
+        x="Titles",
+        y="Country",
+        orientation="h",
+        color="Titles",
+        text="Titles",
+        color_continuous_scale="Reds"
+    )
 
-    ax.set_xlabel("Country")
-    ax.set_ylabel("Number of Titles")
-    ax.set_title("Top 10 Countries")
+    fig.update_traces(textposition="outside")
 
-    plt.xticks(rotation=45)
+    fig.update_layout(
+        template="plotly_dark",
+        height=420,
+        hovermode="x unified",
+        paper_bgcolor="#111111",
+        plot_bgcolor="#111111",
+        margin=dict(l=20, r=20, t=40, b=20)
+    )
 
-    for container in ax.containers:
-        ax.bar_label(container)
+    st.plotly_chart(fig, use_container_width=True)
 
-    st.pyplot(fig)
+st.divider()
+st.subheader("🌎 Netflix Content Around the World")
 
+country_map = (
+    filtered_df["country"]
+    .str.split(", ")
+    .explode()
+    .value_counts()
+    .reset_index()
+)
 
-# =====================================================
-# CHART ROW 2
-# =====================================================
+country_map.columns = ["Country", "Titles"]
 
-col3, col4 = st.columns(2)
+fig = px.choropleth(
+    country_map,
+    locations="Country",
+    locationmode="country names",
+    color="Titles",
+    hover_name="Country",
+    color_continuous_scale="Inferno"
+)
 
-with col3:
+fig.update_layout(
+    template="plotly_dark",
+    height=420,
+    paper_bgcolor="#111111",
+    plot_bgcolor="#111111",
+    margin=dict(l=20, r=20, t=40, b=20)
+)
+
+st.plotly_chart(fig, use_container_width=True)
+st.divider()
+# ==========================
+# ROW 2
+# ==========================
+
+col1, col2 = st.columns(2)
+
+# -------- Top Genres --------
+with col1:
 
     st.subheader("🎭 Top 10 Genres")
 
@@ -175,25 +281,34 @@ with col3:
         .explode()
         .value_counts()
         .head(10)
+        .reset_index()
     )
 
-    fig, ax = plt.subplots(figsize=(6,4))
+    genre_counts.columns = ["Genre", "Count"]
 
-    genre_counts.plot(kind="bar", ax=ax)
+    fig = px.bar(
+        genre_counts,
+        x="Genre",
+        y="Count",
+        color="Count",
+        text="Count",
+        title="Top Genres"
+    )
 
-    ax.set_title("Top 10 Genres")
-    ax.set_xlabel("Genre")
-    ax.set_ylabel("Count")
+    fig.update_layout(
+    template="plotly_dark",
+    height=420,
+    hovermode="x unified",
+    paper_bgcolor="#111111",
+    plot_bgcolor="#111111",
+    margin=dict(l=20, r=20, t=40, b=20)
+)
 
-    plt.xticks(rotation=45)
-
-    for container in ax.containers:
-        ax.bar_label(container)
-
-    st.pyplot(fig)
+    st.plotly_chart(fig, use_container_width=True)
 
 
-with col4:
+# -------- Content Added Over Years --------
+with col2:
 
     st.subheader("📈 Content Added Over Years")
 
@@ -201,81 +316,112 @@ with col4:
         filtered_df["year_added"]
         .value_counts()
         .sort_index()
+        .reset_index()
     )
 
-    fig, ax = plt.subplots(figsize=(6,4))
+    year_counts.columns = ["Year", "Count"]
 
-    ax.plot(
-        year_counts.index,
-        year_counts.values,
-        marker="o"
+    fig = px.line(
+        year_counts,
+        x="Year",
+        y="Count",
+        markers=True,
+        title="Content Added Over Years"
     )
 
-    ax.set_title("Content Added Over Years")
-    ax.set_xlabel("Year")
-    ax.set_ylabel("Number of Titles")
+    fig.update_layout(
+    template="plotly_dark",
+    height=420,
+    hovermode="x unified",
+    paper_bgcolor="#111111",
+    plot_bgcolor="#111111",
+    margin=dict(l=20, r=20, t=40, b=20)
+)
 
-    plt.xticks(rotation=45)
+    st.plotly_chart(fig, use_container_width=True)
 
-    st.pyplot(fig)
+st.divider()
+# ==========================
+# ROW 3
+# ==========================
 
+col1, col2 = st.columns(2)
 
-# =====================================================
-# CHART ROW 3
-# =====================================================
-
-col5, col6 = st.columns(2)
-
-with col5:
+# -------- Rating Distribution --------
+with col1:
 
     st.subheader("⭐ Rating Distribution")
 
-    rating_counts = filtered_df["rating"].value_counts()
-
-    fig, ax = plt.subplots(figsize=(6,4))
-
-    rating_counts.plot(kind="bar", ax=ax)
-
-    ax.set_title("Rating Distribution")
-    ax.set_xlabel("Rating")
-    ax.set_ylabel("Number of Titles")
-
-    plt.xticks(rotation=45)
-
-    for container in ax.containers:
-        ax.bar_label(container)
-
-    st.pyplot(fig)
-
-
-with col6:
-
-    st.subheader("🎥 Movie Duration Distribution")
-
-    movie_df = filtered_df[
-        filtered_df["type"] == "Movie"
-    ].copy()
-
-    movie_df["duration_minutes"] = (
-        movie_df["duration"]
-        .str.replace(" min", "", regex=False)
-        .astype(int)
+    rating_counts = (
+        filtered_df["rating"]
+        .value_counts()
+        .reset_index()
     )
 
-    fig, ax = plt.subplots(figsize=(6,4))
+    rating_counts.columns = ["Rating", "Count"]
 
-    ax.hist(movie_df["duration_minutes"], bins=20)
+    fig = px.bar(
+        rating_counts,
+        x="Rating",
+        y="Count",
+        color="Count",
+        text="Count",
+        title="Rating Distribution"
+    )
 
-    ax.set_title("Movie Duration Distribution")
-    ax.set_xlabel("Duration (Minutes)")
-    ax.set_ylabel("Number of Movies")
+    fig.update_layout(
+    template="plotly_dark",
+    height=420,
+    hovermode="x unified",
+    paper_bgcolor="#111111",
+    plot_bgcolor="#111111",
+    margin=dict(l=20, r=20, t=40, b=20)
+)
 
-    st.pyplot(fig)
+    st.plotly_chart(fig, use_container_width=True)
+
+
+# -------- Movie Duration --------
+with col2:
+
+    st.subheader("🎥 Movie Duration")
+
+    movie_df = filtered_df[filtered_df["type"] == "Movie"].copy()
+
+    if not movie_df.empty:
+
+        movie_df["duration_minutes"] = (
+            movie_df["duration"]
+            .str.replace(" min", "", regex=False)
+            .astype(int)
+        )
+
+        fig = px.histogram(
+            movie_df,
+            x="duration_minutes",
+            nbins=20,
+            title="Movie Duration Distribution"
+        )
+
+        fig.update_layout(
+            template="plotly_dark",
+            height=420,
+            hovermode="x unified",
+            paper_bgcolor="#111111",
+            plot_bgcolor="#111111",
+            margin=dict(l=20, r=20, t=40, b=20)
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+    else:
+        st.info("No Movies available for the selected filters.")
+
 
 # =====================================================
 # TV SHOW SEASONS DISTRIBUTION
 # =====================================================
-
+st.divider()
 st.subheader("📺 TV Show Seasons Distribution")
 
 tv_df = filtered_df[
@@ -291,15 +437,23 @@ if not tv_df.empty:
         .astype(int)
     )
 
-    fig, ax = plt.subplots(figsize=(10,4))
+    fig = px.histogram(
+        tv_df,
+        x="seasons",
+        nbins=10,
+        title="TV Show Seasons Distribution"
+    )
 
-    ax.hist(tv_df["seasons"], bins=15)
+    fig.update_layout(
+    template="plotly_dark",
+    height=420,
+    hovermode="x unified",
+    paper_bgcolor="#111111",
+    plot_bgcolor="#111111",
+    margin=dict(l=20, r=20, t=40, b=20)
+)
 
-    ax.set_title("TV Show Seasons Distribution")
-    ax.set_xlabel("Number of Seasons")
-    ax.set_ylabel("Number of TV Shows")
-
-    st.pyplot(fig)
+    st.plotly_chart(fig, use_container_width=True)
 
 else:
     st.info("No TV Shows available for the selected filters.")
@@ -308,27 +462,36 @@ else:
 # FILTERED DATASET
 # =====================================================
 
-st.subheader("📋 Filtered Dataset")
+    
+st.divider()
 
-st.info(f"Showing {len(filtered_df)} titles after applying filters.")
+with st.expander("📋 View Filtered Dataset"):
 
-st.dataframe(
-    filtered_df,
-    use_container_width=True
-)
+    col1, col2 = st.columns(2)
 
-# =====================================================
-# DOWNLOAD BUTTON
-# =====================================================
+    with col1:
+        st.metric("Displayed Records", len(filtered_df))
 
-csv = filtered_df.to_csv(index=False).encode("utf-8")
+    with col2:
+        st.metric("Columns", filtered_df.shape[1])
 
-st.download_button(
-    label="📥 Download Filtered Dataset",
-    data=csv,
-    file_name="filtered_netflix_data.csv",
-    mime="text/csv"
-)
+    st.info(
+        f"Showing {len(filtered_df)} titles after applying filters."
+    )
+
+    st.dataframe(
+        filtered_df,
+        use_container_width=True
+    )
+
+    csv = filtered_df.to_csv(index=False).encode("utf-8")
+
+    st.download_button(
+        label="📥 Download Filtered Dataset",
+        data=csv,
+        file_name="filtered_netflix_data.csv",
+        mime="text/csv"
+    )
 
 # =====================================================
 # FOOTER
@@ -337,9 +500,16 @@ st.download_button(
 st.markdown("---")
 
 st.markdown(
-    """
-Built with ❤️ using **Python, Pandas, Matplotlib and Streamlit**
-
-**Developed by Hansika Bathula**
 """
+<center>
+
+<h3>🎬 Netflix Analytics Dashboard</h3>
+
+Developed by <b>Hansika Bathula</b><br>
+
+Python • Pandas • Plotly • Streamlit
+
+</center>
+""",
+unsafe_allow_html=True
 )
